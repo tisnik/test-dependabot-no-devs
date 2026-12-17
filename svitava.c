@@ -16,10 +16,10 @@
 
 /*
 build as shared library:
-    gcc -shared -Wl,-soname,svitava -o svitava.so -fPIC svitava.c
+    gcc -shared -Wl,-soname,svitava -o svitava.so -fPIC svitava.c -lm
 
 build as executable:
-    gcc -lm -o svitava svitava.c
+    gcc -o svitava svitava.c -lm
 */
 
 /*
@@ -1695,6 +1695,11 @@ image_t image_import_bmp_from_stream(FILE *fin) {
     height = read4bytes(bmp_header, 22);
     bpp = bmp_header[28] >> 3;
 
+    if (bpp != RGB || bpp != RGBA) {
+        fprintf(stderr, "Unsupported bits per pixel: %d\n", bpp);
+        return image;
+    }
+
     /* seek to the declared pixel-data start offset */
     /* skip any bytes between the header and the pixel data. */
     {
@@ -1854,6 +1859,14 @@ int render_test_rgb_image(const image_t *image, const unsigned char *palette,
     div_x = image->width / 256;
     div_y = image->height / 256;
 
+    /* avoid dividing by zero */
+    if (image->width < 256) {
+        div_x = 1;
+    }
+    if (image->height < 256) {
+        div_x = 1;
+    }
+
     for (j = 0; j < image->height; j++) {
         for (i = 0; i < image->width; i++) {
             *p++ = i / div_x;
@@ -1901,10 +1914,15 @@ int render_test_palette_image(const image_t *image, const unsigned char *palette
     p = image->pixels;
     div_x = image->width / 256;
 
+    /* avoid dividing by zero */
+    if (image->width < 256) {
+        div_x = 1;
+    }
+
     for (j = 0; j < image->height; j++) {
         for (i = 0; i < image->width; i++) {
             int color = i / div_x;
-            putpixel(&p, palette, color);
+            putpixel(&p, palette, color & 0xff);
         }
     }
     return OK;
@@ -3864,6 +3882,7 @@ int render_all_fractals(void) {
 
 int render_blended_images(void) {
     unsigned char *palette = (unsigned char *)malloc(256 * 3);
+    int result;
 
     image_t image1 = image_create(512, 512, RGBA);
     image_t image2 = image_create(512, 512, RGBA);
@@ -3882,12 +3901,41 @@ int render_blended_images(void) {
     composite_checkberboard_interlace(&image1, &image2, &image5);
     composite_blend(&image1, &image2, &image6);
 
-    image_export_bmp(WIDTH, HEIGHT, image1.pixels, "image1.bmp", 4);
-    image_export_bmp(WIDTH, HEIGHT, image2.pixels, "image2.bmp", 4);
-    image_export_bmp(WIDTH, HEIGHT, image3.pixels, "image3.bmp", 4);
-    image_export_bmp(WIDTH, HEIGHT, image4.pixels, "image4.bmp", 4);
-    image_export_bmp(WIDTH, HEIGHT, image5.pixels, "image5.bmp", 4);
-    image_export_bmp(WIDTH, HEIGHT, image6.pixels, "image6.bmp", 4);
+    result = image_export_bmp(WIDTH, HEIGHT, image1.pixels, "image1.bmp", 4);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
+
+    result = image_export_bmp(WIDTH, HEIGHT, image2.pixels, "image2.bmp", 4);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
+
+    result = image_export_bmp(WIDTH, HEIGHT, image3.pixels, "image3.bmp", 4);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
+
+    result = image_export_bmp(WIDTH, HEIGHT, image4.pixels, "image4.bmp", 4);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
+
+    result = image_export_bmp(WIDTH, HEIGHT, image5.pixels, "image5.bmp", 4);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
+
+    result = image_export_bmp(WIDTH, HEIGHT, image6.pixels, "image6.bmp", 4);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
 
     printf("Main program has ended.\n");
 
@@ -3905,6 +3953,7 @@ int render_blended_images(void) {
 int test_drawing_operations(void) {
 #define WIDTH 512
 #define HEIGHT 512
+    int result;
 
     image_t image1 = image_create(512, 512, RGBA);
 
@@ -3936,7 +3985,11 @@ int test_drawing_operations(void) {
         }
     }
 
-    image_export_bmp(WIDTH, HEIGHT, image1.pixels, "drawing.bmp", image1.bpp);
+    result = image_export_bmp(WIDTH, HEIGHT, image1.pixels, "drawing.bmp", image1.bpp);
+    if (result != 0) {
+        fprintf(stderr, "Image writing error");
+        return result;
+    }
 
     free(image1.pixels);
     return 0;
@@ -3951,6 +4004,11 @@ int test_filter_operations(void) {
     render_and_save(&parameters);
 
     image_t image1 = image_import_bmp("mandelbrot.bmp");
+
+    if (image1.width != WIDTH || image1.height != HEIGHT) {
+        fprintf(stderr, "Rendered image has improper size %dx%d\n", image1.width, image1.height);
+        return EXIT_FAILURE;
+    }
 
     {
         image_t image2 = image_clone(&image1);
@@ -4033,7 +4091,7 @@ typedef struct {
     int image_blending;
     int image_loading;
     int image_filtering;
-    int verbose;
+    //int verbose;
 } Options;
 
 /* Print the command-line syntax and the expected address format. */
@@ -4052,12 +4110,12 @@ static void display_usage(const char *program)
  */
 int parse_cli_options(int argc, char *argv[], Options *options) {
     static struct option long_options[] = {
-        {"render-all-fractals", no_argument, NULL, 'a'},
+        //{"render-all-fractals", no_argument, NULL, 'a'},
         {"drawing-operations-demo", no_argument, NULL, 'd'},
         {"image-filtering-demo", no_argument, NULL, 'f'},
         {"image-blending-demo", no_argument, NULL, 'b'},
         {"image-loading-demo", no_argument, NULL, 'l'},
-        {"verbose", no_argument, NULL, 'v'},
+        //{"verbose", no_argument, NULL, 'v'},
         {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}};
 
@@ -4069,9 +4127,11 @@ int parse_cli_options(int argc, char *argv[], Options *options) {
                 display_usage(argv[0]);
                 return EXIT_SUCCESS;
 
+            /*
             case 'a':
                 options->render_all_fractals = 1;
                 break;
+            */
 
             case 'f':
                 options->image_filtering = 1;
@@ -4089,9 +4149,11 @@ int parse_cli_options(int argc, char *argv[], Options *options) {
                 options->image_loading = 1;
                 break;
 
+            /*
             case 'v':
                 options->verbose = 1;
                 break;
+            */
 
             default:
                 puts("Unknown command line option");
