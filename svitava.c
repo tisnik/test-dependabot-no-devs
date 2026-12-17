@@ -122,6 +122,7 @@ palette_greens
 #include <stdlib.h>
 #include <string.h>
 #include <getopt.h>
+#include <limits.h>
 
 #ifdef SUPPORT_PNG
 #include <png.h>
@@ -475,6 +476,15 @@ int image_putpixel_max(image_t *image, int x, int y, unsigned char r, unsigned c
     return OK;
 }
 
+static void image_putpixel_max_wide(image_t *image, long long x, long long y,
+                                    unsigned char r, unsigned char g,
+                                    unsigned char b, unsigned char a) {
+    if (x < INT_MIN || x > INT_MAX || y < INT_MIN || y > INT_MAX) {
+        return;
+    }
+    image_putpixel_max(image, (int)x, (int)y, r, g, b, a);
+}
+
 /**
  * Retrieve the RGBA components of the pixel at (x, y).
  *
@@ -639,9 +649,11 @@ static int line_outside_image_area(const image_t *image, int x1, int y1, int x2,
  *          OK otherwise
  */
 int image_line(image_t *image, int x1, int y1, int x2, int y2, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-    int dx = abs(x2 - x1), sx = x1 < x2 ? 1 : -1;
-    int dy = abs(y2 - y1), sy = y1 < y2 ? 1 : -1;
-    int err = (dx > dy ? dx : -dy) / 2, e2;
+    long long dx = llabs((long long)x2 - x1);
+    long long dy = llabs((long long)y2 - y1);
+    long long err = (dx > dy ? dx : -dy) / 2, e2;
+    int sx = x1 < x2 ? 1 : -1;
+    int sy = y1 < y2 ? 1 : -1;
 
     /* Only properly-created images are accepted */
     ENSURE_PROPER_IMAGE_STRUCTURE
@@ -697,11 +709,11 @@ int image_line(image_t *image, int x1, int y1, int x2, int y2, unsigned char r, 
  *          OK otherwise
  */
 int image_line_aa(image_t *image, int x1, int y1, int x2, int y2, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-    int    dx = x2 - x1;
-    int    dy = y2 - y1;
+    long long dx = (long long)x2 - x1;
+    long long dy = (long long)y2 - y1;
     double s, p, e = 0.0;
-    int    x, y, xdelta, ydelta, xpdelta, ypdelta, xp, yp;
-    int    i, imin, imax;
+    long long x, y, i, imin, imax;
+    int xdelta, ydelta, xpdelta, ypdelta, xp, yp;
 
     /* Only properly-created images are accepted */
     ENSURE_PROPER_IMAGE_STRUCTURE
@@ -736,7 +748,7 @@ int image_line_aa(image_t *image, int x1, int y1, int x2, int y2, unsigned char 
     }
 
     /* iterate along the dominant (longer) axis */
-    if (abs(dx) > abs(dy)) {
+    if (llabs(dx) > llabs(dy)) {
         s = (double)dy / (double)dx; /* slope: rise over run */
         imin = x1;
         imax = x2;
@@ -787,8 +799,8 @@ int image_line_aa(image_t *image, int x1, int y1, int x2, int y2, unsigned char 
         }
         c2 = 255 - c1;
         /* TODO: fast putpixel function w/o any checks */
-        image_putpixel_max(image, x + xp, y + yp, (r * c1) / 255, (g * c1) / 255, (b * c1) / 255, a);
-        image_putpixel_max(image, x, y, (r * c2) / 255, (g * c2) / 255, (b * c2) / 255, a);
+        image_putpixel_max_wide(image, x + xp, y + yp, (r * c1) / 255, (g * c1) / 255, (b * c1) / 255, a);
+        image_putpixel_max_wide(image, x, y, (r * c2) / 255, (g * c2) / 255, (b * c2) / 255, a);
         e = e + p;
         x += xdelta;
         y += ydelta;
@@ -1695,7 +1707,7 @@ image_t image_import_bmp_from_stream(FILE *fin) {
     height = read4bytes(bmp_header, 22);
     bpp = bmp_header[28] >> 3;
 
-    if (bpp != RGB || bpp != RGBA) {
+    if (bpp != RGB && bpp != RGBA) {
         fprintf(stderr, "Unsupported bits per pixel: %d\n", bpp);
         return image;
     }
@@ -3902,42 +3914,55 @@ int render_blended_images(void) {
     composite_blend(&image1, &image2, &image6);
 
     result = image_export_bmp(WIDTH, HEIGHT, image1.pixels, "image1.bmp", 4);
+    free(image1.pixels);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(palette);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, image2.pixels, "image2.bmp", 4);
+    free(image2.pixels);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(palette);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, image3.pixels, "image3.bmp", 4);
+    free(image3.pixels);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(palette);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, image4.pixels, "image4.bmp", 4);
+    free(image4.pixels);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(palette);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, image5.pixels, "image5.bmp", 4);
+    free(image5.pixels);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(palette);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, image6.pixels, "image6.bmp", 4);
+    free(image6.pixels);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(palette);
         return result;
     }
 
-    printf("Main program has ended.\n");
+    free(palette);
+    printf("Blending demo finished");
 
     return 0;
 }
@@ -3986,12 +4011,13 @@ int test_drawing_operations(void) {
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, image1.pixels, "drawing.bmp", image1.bpp);
+    free(image1.pixels);
+
     if (result != 0) {
         fprintf(stderr, "Image writing error");
         return result;
     }
 
-    free(image1.pixels);
     return 0;
 }
 
@@ -4127,6 +4153,7 @@ typedef struct {
     int image_blending;
     int image_loading;
     int image_filtering;
+    int display_help;
     //int verbose;
 } Options;
 
@@ -4134,10 +4161,12 @@ typedef struct {
 static void display_usage(const char *program)
 {
     fprintf(stderr,
-        "Usage: %s name_of_xex_file "
-        "[--mem-dump-before from:to] "
-        "[--mem-dump-after from:to]\n"
-        "Addresses are hexadecimal 16-bit values; for example, 1000:1FFF.\n",
+        "Usage: %s [options] "
+        "--drawing-operations-demo  run a demo utilizing all drawing operations\n"
+        "--image-filtering-demo     run a demo with all filters\n"
+        "--image-blending-demo      run a demo using all image blending modes\n"
+        "--image-loading-demo       run a demo that exports and then imports an image\n",
+        "--help                     show this help\n"
         program);
 }
 
@@ -4160,8 +4189,8 @@ int parse_cli_options(int argc, char *argv[], Options *options) {
 
         switch (option) {
             case 'h':
-                display_usage(argv[0]);
-                return EXIT_SUCCESS;
+                options->display_help = 1;
+                break;
 
             /*
             case 'a':
@@ -4216,6 +4245,11 @@ int main(int argc, char **argv) {
 
     if (result != EXIT_SUCCESS) {
         return result;
+    }
+
+    if (options.display_help) {
+        display_usage(argv[0]);
+        return EXIT_SUCCESS;
     }
 
     if (options.image_blending) {
