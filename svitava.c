@@ -4002,6 +4002,7 @@ int test_filter_operations(void) {
     renderer_parameters_t parameters = {"Classic Mandelbrot", "mandelbrot.bmp", render_mandelbrot, palette, WIDTH, HEIGHT, 0.0, 0.0, 1000};
     palette_greens(palette);
     render_and_save(&parameters);
+    int result;
 
     image_t image1 = image_import_bmp("mandelbrot.bmp");
 
@@ -4013,71 +4014,111 @@ int test_filter_operations(void) {
     {
         image_t image2 = image_clone(&image1);
         filter_smooth_3x3_block(&image2);
-        image_export_bmp(WIDTH, HEIGHT, image2.pixels, "filter_smooth_3x3_block.bmp", image2.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image2.pixels, "filter_smooth_3x3_block.bmp", image2.bpp);
         free(image2.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image3 = image_clone(&image1);
         filter_smooth_3x3_gauss(&image3);
-        image_export_bmp(WIDTH, HEIGHT, image3.pixels, "filter_smooth_3x3_gauss.bmp", image3.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image3.pixels, "filter_smooth_3x3_gauss.bmp", image3.bpp);
         free(image3.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image4 = image_clone(&image1);
         filter_sharpen_3x3(&image4);
-        image_export_bmp(WIDTH, HEIGHT, image4.pixels, "filter_sharpen_3x3.bmp", image4.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image4.pixels, "filter_sharpen_3x3.bmp", image4.bpp);
         free(image4.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image5 = image_clone(&image1);
         filter_edge_detection_3x3_1(&image5);
-        image_export_bmp(WIDTH, HEIGHT, image5.pixels, "filter_edge_detection_1.bmp", image5.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image5.pixels, "filter_edge_detection_1.bmp", image5.bpp);
         free(image5.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image6 = image_clone(&image1);
         filter_edge_detection_3x3_2(&image6);
-        image_export_bmp(WIDTH, HEIGHT, image6.pixels, "filter_edge_detection_2.bmp", image6.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image6.pixels, "filter_edge_detection_2.bmp", image6.bpp);
         free(image6.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image7 = image_clone(&image1);
         filter_edge_detection_3x3_3(&image7);
-        image_export_bmp(WIDTH, HEIGHT, image7.pixels, "filter_edge_detection_3.bmp", image7.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image7.pixels, "filter_edge_detection_3.bmp", image7.bpp);
         free(image7.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image8 = image_clone(&image1);
         filter_horizontal_edge_detection_3x3(&image8);
-        image_export_bmp(WIDTH, HEIGHT, image8.pixels, "filter_horizontal_edge_detection.bmp", image8.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image8.pixels, "filter_horizontal_edge_detection.bmp", image8.bpp);
         free(image8.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image9 = image_clone(&image1);
         filter_vertical_edge_detection_3x3(&image9);
-        image_export_bmp(WIDTH, HEIGHT, image9.pixels, "filter_vertical_edge_detection.bmp", image9.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image9.pixels, "filter_vertical_edge_detection.bmp", image9.bpp);
         free(image9.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image10 = image_clone(&image1);
         filter_horizontal_sobel_operator_3x3(&image10);
-        image_export_bmp(WIDTH, HEIGHT, image10.pixels, "filter_horizontal_sobel_operator.bmp", image10.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image10.pixels, "filter_horizontal_sobel_operator.bmp", image10.bpp);
         free(image10.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
 
     {
         image_t image11 = image_clone(&image1);
         filter_vertical_sobel_operator_3x3(&image11);
-        image_export_bmp(WIDTH, HEIGHT, image11.pixels, "filter_vertical_sobel_operator.bmp", image11.bpp);
+        result = image_export_bmp(WIDTH, HEIGHT, image11.pixels, "filter_vertical_sobel_operator.bmp", image11.bpp);
         free(image11.pixels);
+        if (result != 0) {
+            fprintf(stderr, "Image writing error");
+            return result;
+        }
     }
     free(image1.pixels);
 
