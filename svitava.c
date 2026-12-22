@@ -157,6 +157,132 @@ image_t image_create(const unsigned int width, const unsigned int height, const 
 }
 
 /**
+ * Create a new image with the same dimensions and bytes-per-pixel as the given
+ * image.
+ *
+ * If `image` is NULL or its pixel buffer is NULL, returns an image with
+ * width=0, height=0, bpp=0 and pixels=NULL.
+ *
+ * @param image Source image to clone.
+ *
+ * @returns A newly created image_t with the same width, height, and bpp as
+ * `image`; the pixel buffer is separately allocated and may be NULL if
+ * allocation fails.
+ */
+image_t image_clone(const image_t *image) {
+    image_t clone;
+    if (image == NULL || image->pixels == NULL) {
+        clone.width = 0;
+        clone.height = 0;
+        clone.bpp = 0;
+        clone.pixels = NULL;
+        return clone;
+    }
+    clone = image_create(image->width, image->height, image->bpp);
+    if (clone.pixels != NULL) {
+        memcpy(clone.pixels, image->pixels, image_size(image));
+    }
+    return clone;
+}
+
+
+/**
+ * Set the RGBA color of the pixel at the specified (x, y) coordinates in the image.
+ *
+ * If (x, y) lies outside the image bounds the function has no effect.
+ *
+ * @param image Pointer to the image whose pixel will be updated.
+ * @param x Horizontal pixel coordinate (0 is left).
+ * @param y Vertical pixel coordinate (0 is top).
+ * @param r Red component (0–255).
+ * @param g Green component (0–255).
+ * @param b Blue component (0–255).
+ * @param a Alpha component (0–255).
+ *
+ * @returns NULL_IMAGE_POINTER when the input image is NULL
+ *          NULL_PIXELS_POINTER when pixels are not allocated,
+ *          INVALID_COORDINATES when pixel coordinate(s) are out of range
+ *          OK otherwise
+ */
+int image_putpixel(image_t *image, int x, int y, unsigned char r,
+                   unsigned char g, unsigned char b, unsigned char a) {
+    unsigned char *p;
+
+    /* Only properly-created images are accepted */
+    ENSURE_PROPER_IMAGE_STRUCTURE
+
+    if (x < 0 || y < 0 || x >= (int)image->width || y >= (int)image->height) {
+        return INVALID_COORDINATES;
+    }
+    p = image->pixels + (x + y * image->width) * image->bpp;
+    if (image->bpp == GRAYSCALE) {
+        /* convert to grayscale using integer approximation of standard weights */
+        /* uses integer arithmetic with coefficients scaled by 256 (77≈0.299×256, 150≈0.587×256, 29≈0.114×256) */
+        *p = (unsigned char)((77 * r + 150 * g + 29 * b) >> 8);
+    } else {
+        *p++ = r;
+        *p++ = g;
+        *p++ = b;
+        if (image->bpp == RGBA) {
+            *p = a;
+        }
+    }
+    return OK;
+}
+/**
+ * Retrieve the RGBA components of the pixel at (x, y).
+ *
+ * If (x, y) is outside the image bounds the function returns without modifying
+ * the output pointers. The output pointers must be non-NULL when (x, y) is
+ * inside bounds.
+ *
+ * @param image Pointer to the source image.
+ * @param x X coordinate of the pixel.
+ * @param y Y coordinate of the pixel.
+ * @param r Pointer to receive the red component (0–255).
+ * @param g Pointer to receive the green component (0–255).
+ * @param b Pointer to receive the blue component (0–255).
+ * @param a Pointer to receive the alpha component (0–255).
+ *
+ * @returns NULL_IMAGE_POINTER when the input image is NULL
+ *          NULL_PIXELS_POINTER when pixels are not allocated,
+ *          NULL_COLOR_COMPONENT_POINTER when pointer to color component is NULL,
+ *          INVALID_COORDINATES when pixel coordinate(s) are out of range
+ *          OK otherwise
+ */
+int image_getpixel(const image_t *image, int x, int y, unsigned char *r, unsigned char *g, unsigned char *b, unsigned char *a) {
+    const unsigned char *p;
+
+    /* Only properly-created images are accepted */
+    ENSURE_PROPER_IMAGE_STRUCTURE
+
+    if (x < 0 || y < 0 || x >= (int)image->width || y >= (int)image->height) {
+        return INVALID_COORDINATES;
+    }
+    if (r == NULL || g == NULL || b == NULL || a == NULL) {
+        return NULL_COLOR_COMPONENT_POINTER;
+    }
+    p = image->pixels + (x + y * image->width) * image->bpp;
+
+    if (image->bpp == GRAYSCALE) {
+        /* for grayscale, replicate the single value to all RGB channels */
+        *r = *g = *b = *p;
+        *a = 255; /* grayscale images are always opaque */
+        return OK;
+    }
+
+    *r = *p++;
+    *g = *p++;
+    *b = *p++;
+    if (image->bpp == RGBA) {
+        *a = *p;
+    } else {
+        *a = 255; /* default opaque for non-RGBA images */
+    }
+    return OK;
+}
+
+/**
  * Apply a convolution kernel to the image, producing a filtered version in-place.
  *
  * Applies the provided size×size integer kernel to each pixel inside the image
