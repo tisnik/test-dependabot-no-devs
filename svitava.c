@@ -589,9 +589,6 @@ static int clip_line_to_image(const image_t *image,
  *          OK otherwise
  */
 int image_line(image_t *image, int x1, int y1, int x2, int y2, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-    long long dx = llabs((long long)x2 - x1);
-    long long dy = llabs((long long)y2 - y1);
-    long long err = (dx > dy ? dx : -dy) / 2, e2;
     int sx = x1 < x2 ? 1 : -1;
     int sy = y1 < y2 ? 1 : -1;
 
@@ -603,6 +600,10 @@ int image_line(image_t *image, int x1, int y1, int x2, int y2, unsigned char r, 
     if (!clip_line_to_image(image, &x1, &y1, &x2, &y2)) {
         return INVALID_COORDINATES;
     }
+
+    long long dx = llabs((long long)x2 - x1);
+    long long dy = llabs((long long)y2 - y1);
+    long long err = (dx > dy ? dx : -dy) / 2, e2;
 
     while (1) {
         /* draw pixel only if it is within the image */
@@ -762,8 +763,6 @@ int image_vline_aa(image_t *image, int x, int y1, int y2,
  *          OK otherwise
  */
 int image_line_aa(image_t *image, int x1, int y1, int x2, int y2, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-    long long dx = (long long)x2 - x1;
-    long long dy = (long long)y2 - y1;
     double s, p, e = 0.0;
     long long x, y, i, imin, imax;
     int xdelta, ydelta, xpdelta, ypdelta, xp, yp;
@@ -791,6 +790,9 @@ int image_line_aa(image_t *image, int x1, int y1, int x2, int y2, unsigned char 
     if (!clip_line_to_image(image, &x1, &y1, &x2, &y2)) {
         return INVALID_COORDINATES;
     }
+
+    long long dx = (long long)x2 - x1;
+    long long dy = (long long)y2 - y1;
 
     if (x1 > x2) {
         x1 = x1 ^ x2;
