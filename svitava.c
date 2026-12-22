@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <getopt.h>
 #include <limits.h>
@@ -305,7 +306,8 @@ void apply_kernel(image_t *image, int size, int kernel[size][size], int divisor)
     if (image == NULL || image->pixels == NULL) {
         return;
     }
-    /* size must be odd positive number */
+
+    /* the kernel size must be a positive odd number, and the divisor nonzero. */
     if (size <= 0 || size % 2 == 0 || divisor == 0) {
         return;
     }
@@ -317,27 +319,61 @@ void apply_kernel(image_t *image, int size, int kernel[size][size], int divisor)
 
     for (y = limit; y < (int)tmp.height - limit; y++) {
         for (x = limit; x < (int)tmp.width - limit; x++) {
-            int r = 0, g = 0, b = 0;
+            int64_t r = 0, g = 0, b = 0;
             int dx, dy;
-            for (dy = -limit; dy <= limit; dy++) {
+            int overflow = 0;
+
+            for (dy = -limit; dy <= limit && !overflow; dy++) {
                 for (dx = -limit; dx <= limit; dx++) {
                     unsigned char rr, gg, bb, aa;
+                    int64_t coeff;
+                    int64_t pr, pg, pb;
+
                     image_getpixel(image, x + dx, y + dy, &rr, &gg, &bb, &aa);
-                    r += rr * kernel[dy + limit][dx + limit];
-                    g += gg * kernel[dy + limit][dx + limit];
-                    b += bb * kernel[dy + limit][dx + limit];
+
+                    /* a byte value multiplied by an int fits in int64_t */
+                    coeff = (int64_t)kernel[dy + limit][dx + limit];
+                    pr = (int64_t)rr * coeff;
+                    pg = (int64_t)gg * coeff;
+                    pb = (int64_t)bb * coeff;
+
+                    /* check before adding, so the sums cannot overflow. */
+                    if ((pr > 0 && r > INT64_MAX - pr) ||
+                        (pr < 0 && r < INT64_MIN - pr) ||
+                        (pg > 0 && g > INT64_MAX - pg) ||
+                        (pg < 0 && g < INT64_MIN - pg) ||
+                        (pb > 0 && b > INT64_MAX - pb) ||
+                        (pb < 0 && b < INT64_MIN - pb)) {
+                        overflow = 1;
+                        break;
+                    }
+
+                    r += pr;
+                    g += pg;
+                    b += pb;
                 }
             }
-            r /= divisor;
-            g /= divisor;
-            b /= divisor;
-            /* clamp to valid unsigned char range */
+
+            if (overflow) {
+                free(tmp.pixels);
+                return; /* leave the original image unchanged */
+            }
+
+            /* divide only after all kernel contributions have been summed */
+            r /= (int64_t)divisor;
+            g /= (int64_t)divisor;
+            b /= (int64_t)divisor;
+
+            /* clamp each channel to the valid unsigned-char range. */
             r = (r < 0) ? 0 : (r > 255 ? 255 : r);
             g = (g < 0) ? 0 : (g > 255 ? 255 : g);
             b = (b < 0) ? 0 : (b > 255 ? 255 : b);
+
             image_putpixel(&tmp, x, y, r, g, b, 255);
         }
     }
+
+    /* copy the completed result back, then release the temporary pixels */
     memcpy(image->pixels, tmp.pixels, image_size(image));
     free(tmp.pixels);
 }
