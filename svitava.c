@@ -17,6 +17,7 @@
 #define MAX_WIDTH 8192
 #define MAX_HEIGHT 8192
 
+#define UNUSED(x) (void)(x)
 
 /* ABI type definitions */
 
@@ -56,6 +57,13 @@ enum error {
         if (image->bpp != GRAYSCALE && image->bpp != RGB && image->bpp != RGBA) { \
             return INVALID_IMAGE_TYPE;                                            \
         }                                                                         \
+    } while (0);
+
+#define ENSURE_IMAGE_TYPE_RGBA         \
+    do {                               \
+        if (image->bpp != RGBA) {      \
+            return INVALID_IMAGE_TYPE; \
+        }                              \
     } while (0);
 
 #define ENSURE_PROPER_PALETTE            \
@@ -471,7 +479,7 @@ static void write4bytes(unsigned char *array, int offset, unsigned int value) {
  *
  * The pixel data is written in bottom-up order, with each pixel's RGB channels
  * reordered as BGR. The function assumes the input buffer uses 4 bytes per
- * pixel, with the fourth byte ignored. Returns 0 on success, or 1 if the file
+ * pixel, with the fourth byte ignored. Returns 0 on success, or -1 if the file
  * cannot be opened.
  *
  * @param width Width of the image in pixels.
@@ -613,6 +621,7 @@ int render_test_rgb_image(const image_t *image, const unsigned char *palette,
 
     /* Only properly-created images are accepted */
     ENSURE_PROPER_IMAGE_STRUCTURE
+    ENSURE_IMAGE_TYPE_RGBA
     ENSURE_NON_EMPTY_IMAGE
     ENSURE_PROPER_PALETTE
 
@@ -626,7 +635,7 @@ int render_test_rgb_image(const image_t *image, const unsigned char *palette,
         div_x = 1;
     }
     if (image->height < 256) {
-        div_x = 1;
+        div_y = 1;
     }
 
     for (j = 0; j < image->height; j++) {
@@ -665,6 +674,7 @@ int render_test_palette_image(const image_t *image, const unsigned char *palette
 
     /* Only properly-created images are accepted */
     ENSURE_PROPER_IMAGE_STRUCTURE
+    ENSURE_IMAGE_TYPE_RGBA
     ENSURE_NON_EMPTY_IMAGE
     ENSURE_PROPER_PALETTE
 
@@ -920,6 +930,10 @@ int render_blended_images(void) {
         }
     }
 
+    free(source_image_1.pixels);
+    free(source_image_2.pixels);
+    free(source_image_3.pixels);
+
     printf("Blending demo finished");
 
     return 0;
@@ -935,4 +949,3 @@ int main(int argc, char **argv) {
     printf("Image blending demo returns %d\n", result);
     return result;
 }
-#endif
