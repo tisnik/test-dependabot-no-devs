@@ -484,9 +484,9 @@ static void write4bytes(unsigned char *array, int offset, unsigned int value) {
  *
  * @param width Width of the image in pixels.
  * @param height Height of the image in pixels.
- * @param pixels Pointer to the pixel buffer (4 bytes per pixel, only RGB used).
+ * @param pixels Pointer to the pixel buffer (3 or 4 bytes per pixel, only RGB used).
  * @param file_name Name of the output BMP file.
- * @return 0 on success, 1 on failure to open the file.
+ * @return 0 on success, -1 on failure to open the file or write into it.
  */
 int image_export_bmp(unsigned int width, unsigned int height, unsigned char *pixels,
                      const char *file_name, int bpp) {
@@ -801,18 +801,27 @@ int render_blended_images(void) {
     result = image_export_bmp(WIDTH, HEIGHT, source_image_1.pixels, "source_1.bmp", 4);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(source_image_1.pixels);
+        free(source_image_2.pixels);
+        free(source_image_3.pixels);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, source_image_2.pixels, "source_2.bmp", 4);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(source_image_1.pixels);
+        free(source_image_2.pixels);
+        free(source_image_3.pixels);
         return result;
     }
 
     result = image_export_bmp(WIDTH, HEIGHT, source_image_3.pixels, "source_3.bmp", 4);
     if (result != 0) {
         fprintf(stderr, "Image writing error");
+        free(source_image_1.pixels);
+        free(source_image_2.pixels);
+        free(source_image_3.pixels);
         return result;
     }
 
